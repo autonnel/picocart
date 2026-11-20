@@ -9,6 +9,7 @@ import {
 import { resolveOrderFulfillments } from './resolvers/fulfillments';
 import { resolveRefundCreate } from './resolvers/refunds';
 import { resolveCurrencyRates } from './resolvers/currency-rates';
+import { resolveMarkets } from './resolvers/markets';
 
 export type GraphqlVariables = Record<string, unknown>;
 
@@ -31,6 +32,7 @@ const OPERATIONS: Record<string, OperationDef> = {
   DraftOrderCreate: { resolve: resolveDraftOrderCreate, requiresWrite: true },
   DraftOrderComplete: { resolve: resolveDraftOrderComplete, requiresWrite: true },
   CurrencyRates: { resolve: resolveCurrencyRates, requiresWrite: false },
+  Markets: { resolve: resolveMarkets, requiresWrite: false },
   RefundCreate: { resolve: resolveRefundCreate, requiresWrite: true },
 };
 

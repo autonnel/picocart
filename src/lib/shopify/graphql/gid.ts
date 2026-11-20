@@ -10,7 +10,9 @@ export type GidType =
   | 'Order'
   | 'DraftOrder'
   | 'Refund'
-  | 'Fulfillment';
+  | 'Fulfillment'
+  | 'Market'
+  | 'MarketRegionCountry';
 
 export function encodeGid(type: GidType, id: string): string {
   return `${GID_PREFIX}${type}/${id}`;

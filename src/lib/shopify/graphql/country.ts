@@ -1,39 +1,7 @@
 import { getConfig } from '@/lib/config/get-config';
 import { getDefaultCurrencyCode } from '@/lib/shopify/api-utils';
 import type { VariantPrice } from '@prisma/client';
-
-// Minimal static CountryCode -> currencyCode map for the common markets.
-// A KV `catalog.currencies` override (`{ default, countries: { US: 'USD' } }`)
-// takes precedence; absent a match we fall back to the catalog default.
-const COUNTRY_CURRENCY: Record<string, string> = {
-  US: 'USD',
-  CA: 'CAD',
-  GB: 'GBP',
-  AU: 'AUD',
-  NZ: 'NZD',
-  JP: 'JPY',
-  CN: 'CNY',
-  IN: 'INR',
-  BR: 'BRL',
-  MX: 'MXN',
-  CH: 'CHF',
-  SE: 'SEK',
-  NO: 'NOK',
-  DK: 'DKK',
-  PL: 'PLN',
-  SG: 'SGD',
-  HK: 'HKD',
-  AT: 'EUR',
-  BE: 'EUR',
-  DE: 'EUR',
-  ES: 'EUR',
-  FI: 'EUR',
-  FR: 'EUR',
-  IE: 'EUR',
-  IT: 'EUR',
-  NL: 'EUR',
-  PT: 'EUR',
-};
+import { COUNTRY_CURRENCY, CURRENCY_COUNTRIES } from './country-currencies';
 
 interface CurrenciesConfig {
   default?: string;
@@ -58,6 +26,33 @@ export async function currencyForCountry(countryCode: string | null | undefined)
     return mapped;
   }
   return getDefaultCurrencyCode();
+}
+
+export interface CurrencyMarket {
+  currency: string;
+  primary: boolean;
+  countries: string[];
+}
+
+// One market per enabled currency, listing the countries currencyForCountry resolves to it.
+// The first country is the one clients should price that currency with.
+export async function currencyMarkets(): Promise<CurrencyMarket[]> {
+  const cfg = await getConfig<CurrenciesConfig>('catalog.currencies');
+  const defaultCurrency = await getDefaultCurrencyCode();
+  const listed = Array.isArray(cfg?.list) && cfg.list.length > 0 ? cfg.list.map((c) => c.toUpperCase()) : [defaultCurrency];
+  const enabled = [...new Set([defaultCurrency, ...listed])];
+  const overrides = Object.entries(cfg?.countries ?? {})
+    .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+    .map(([country, currency]) => [country.toUpperCase(), currency.toUpperCase()] as const);
+  const overridden = new Set(overrides.map(([country]) => country));
+  return enabled.map((currency) => ({
+    currency,
+    primary: currency === defaultCurrency,
+    countries: [
+      ...overrides.filter(([, c]) => c === currency).map(([country]) => country),
+      ...(CURRENCY_COUNTRIES[currency] ?? []).filter((country) => !overridden.has(country)),
+    ],
+  }));
 }
 
 // Non-throwing price lookup: contextualPricing must surface `null` (not error)
