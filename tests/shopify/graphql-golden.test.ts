@@ -214,6 +214,7 @@ function fakeOrderRepo(opts: { onCreate?: (input: CreateOrderInput) => void } = 
       return order;
     },
     getById: async () => order,
+    findByExternalRef: async () => null,
     list: async () => [order],
     updateStatus: async () => order,
     addRefund: async (orderId, amount, currencyCode, reason) => ({

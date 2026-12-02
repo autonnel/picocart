@@ -13,8 +13,12 @@ import { resolveMarkets } from './resolvers/markets';
 
 export type GraphqlVariables = Record<string, unknown>;
 
+export interface GraphqlContext {
+  idempotencyKey: string | null;
+}
+
 export interface OperationDef {
-  resolve: (vars: GraphqlVariables) => Promise<Record<string, unknown>>;
+  resolve: (vars: GraphqlVariables, ctx: GraphqlContext) => Promise<Record<string, unknown>>;
   requiresWrite: boolean;
 }
 

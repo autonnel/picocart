@@ -317,7 +317,7 @@ model Order {
   @@index([tenantId])
   @@index([tenantId, financialStatus])
   @@index([tenantId, fulfillmentStatus])
-  @@index([tenantId, externalSource, externalRef])
+  @@unique([tenantId, externalSource, externalRef])
   @@map("orders")
 }
 

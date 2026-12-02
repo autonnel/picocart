@@ -3,7 +3,7 @@ import { getVariantRepository } from '@/lib/repositories/variant.repository';
 import { getDefaultCurrencyCode } from '@/lib/shopify/api-utils';
 import { decodeGid, encodeGid } from '../gid';
 import { projectOrder } from '../projectors';
-import type { GraphqlVariables } from '../router';
+import type { GraphqlContext, GraphqlVariables } from '../router';
 import type { Prisma } from '@prisma/client';
 
 export interface UserError {
@@ -109,10 +109,17 @@ async function buildLineItems(
   return { lineItems: lines, subtotal, currency };
 }
 
-async function createPaidOrder(input: OrderInputShape) {
+const IDEMPOTENCY_SOURCE = 'idempotency-key';
+
+// A client retry after a lost response must get the order back, not a second one.
+async function createPaidOrder(input: OrderInputShape, idempotencyKey: string | null) {
+  const repo = getOrderRepository();
+  if (idempotencyKey) {
+    const existing = await repo.findByExternalRef(IDEMPOTENCY_SOURCE, idempotencyKey);
+    if (existing) return existing;
+  }
   const requested = requestedDiscount(input);
   const { lineItems, subtotal, currency } = await buildLineItems(input);
-  const repo = getOrderRepository();
   const discount = Math.min(requested, subtotal);
   const createInput: CreateOrderInput = {
     email: input.email ?? null,
@@ -126,8 +133,20 @@ async function createPaidOrder(input: OrderInputShape) {
     note: input.note ?? null,
     customer: input.email ? { email: input.email } : null,
     lineItems,
+    ...(idempotencyKey ? { externalSource: IDEMPOTENCY_SOURCE, externalRef: idempotencyKey } : {}),
   };
-  return repo.create(createInput);
+  try {
+    return await repo.create(createInput);
+  } catch (err) {
+    if (!idempotencyKey || !isUniqueViolation(err)) throw err;
+    const raced = await repo.findByExternalRef(IDEMPOTENCY_SOURCE, idempotencyKey);
+    if (!raced) throw err;
+    return raced;
+  }
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'P2002';
 }
 
 export async function resolveOrder(vars: GraphqlVariables): Promise<Record<string, unknown>> {
@@ -137,7 +156,7 @@ export async function resolveOrder(vars: GraphqlVariables): Promise<Record<strin
   return { order: order ? projectOrder(order) : null };
 }
 
-export async function resolveOrderCreate(vars: GraphqlVariables): Promise<Record<string, unknown>> {
+export async function resolveOrderCreate(vars: GraphqlVariables, ctx?: GraphqlContext): Promise<Record<string, unknown>> {
   const input = (vars.order ?? {}) as OrderInputShape;
   const userErrors: UserError[] = [];
   if (!input.lineItems || input.lineItems.length === 0) {
@@ -145,7 +164,7 @@ export async function resolveOrderCreate(vars: GraphqlVariables): Promise<Record
     return { orderCreate: { order: null, userErrors } };
   }
   try {
-    const order = await createPaidOrder(input);
+    const order = await createPaidOrder(input, ctx?.idempotencyKey ?? null);
     return { orderCreate: { order: projectOrder(order), userErrors: [] } };
   } catch (err) {
     return {
@@ -172,7 +191,7 @@ export async function resolveDraftOrderCreate(vars: GraphqlVariables): Promise<R
   };
 }
 
-export async function resolveDraftOrderComplete(vars: GraphqlVariables): Promise<Record<string, unknown>> {
+export async function resolveDraftOrderComplete(vars: GraphqlVariables, ctx?: GraphqlContext): Promise<Record<string, unknown>> {
   const draftGid = (vars.id as string) ?? '';
   let input: OrderInputShape;
   try {
@@ -186,7 +205,7 @@ export async function resolveDraftOrderComplete(vars: GraphqlVariables): Promise
     };
   }
   try {
-    const order = await createPaidOrder(input);
+    const order = await createPaidOrder(input, ctx?.idempotencyKey ?? null);
     return {
       draftOrderComplete: {
         draftOrder: { id: draftGid, order: projectOrder(order) },

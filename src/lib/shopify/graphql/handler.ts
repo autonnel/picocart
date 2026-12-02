@@ -22,7 +22,7 @@ function graphqlError(message: string, status = 200): GraphqlResult {
 // business failures surface as `userErrors` inside `data` (HTTP 200).
 export async function executeGraphql(
   body: GraphqlRequestBody,
-  ctx: { writeAccess: boolean },
+  ctx: { writeAccess: boolean; idempotencyKey?: string | null },
 ): Promise<GraphqlResult> {
   if (typeof body.query !== 'string' || body.query.trim().length === 0) {
     return graphqlError('A query string is required', 400);
@@ -42,7 +42,7 @@ export async function executeGraphql(
   }
 
   try {
-    const data = await operation.resolve(variables);
+    const data = await operation.resolve(variables, { idempotencyKey: ctx.idempotencyKey?.trim() || null });
     return { status: 200, body: { data } };
   } catch (err) {
     logger.error('GraphQL resolver failed', { error: err, operation: name });

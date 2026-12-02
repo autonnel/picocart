@@ -7,6 +7,7 @@ export const POST: APIRoute = withShopifyAuth(async (context, auth) => {
   const body = await readJsonBody(context.request);
   const result = await executeGraphql((body ?? {}) as GraphqlRequestBody, {
     writeAccess: auth.writeAccess,
+    idempotencyKey: context.request.headers.get('Idempotency-Key'),
   });
   return new Response(JSON.stringify(result.body), {
     status: result.status,

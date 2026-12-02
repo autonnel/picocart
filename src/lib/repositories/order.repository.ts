@@ -67,6 +67,7 @@ export type OrderWithRelations = Order & {
 export interface IOrderRepository {
   create(input: CreateOrderInput): Promise<OrderWithRelations>;
   getById(id: string): Promise<OrderWithRelations | null>;
+  findByExternalRef(externalSource: string, externalRef: string): Promise<OrderWithRelations | null>;
   list(options?: ListOrdersOptions): Promise<OrderWithRelations[]>;
   updateStatus(
     id: string,
@@ -224,6 +225,14 @@ export class PrismaOrderRepository implements IOrderRepository {
   async getById(id: string): Promise<OrderWithRelations | null> {
     const result = await prisma.order.findFirst({
       where: withTenantWhere({ id }),
+      include: orderInclude,
+    });
+    return result as OrderWithRelations | null;
+  }
+
+  async findByExternalRef(externalSource: string, externalRef: string): Promise<OrderWithRelations | null> {
+    const result = await prisma.order.findFirst({
+      where: withTenantWhere({ externalSource, externalRef }),
       include: orderInclude,
     });
     return result as OrderWithRelations | null;
