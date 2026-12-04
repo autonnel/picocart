@@ -7,6 +7,8 @@ import type { ProductStatus } from '@prisma/client';
 import { getCurrencyConfig } from '@/lib/dashboard/currencies';
 import { forceDefaultCurrencyManual } from '@/lib/pricing/auto-price';
 import { createLogger } from '@/lib/logger';
+import { findSkuConflict, isSkuConflict, normalizeSku } from '@/lib/products/sku';
+import { currentTenantId } from '@/lib/repositories/tenant-helpers';
 
 const logger = createLogger('Api:Products');
 
@@ -107,6 +109,12 @@ export const POST: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ request
   const handle = data.handle ? slugify(data.handle) : slugify(data.title);
   const repo = getProductRepository();
 
+  const skuConflict = await findSkuConflict(
+    currentTenantId(),
+    (data.variants ?? []).map((v) => normalizeSku(v.sku)),
+  );
+  if (skuConflict) return jsonError(skuConflict, 409);
+
   try {
     const { default: defaultCurrency } = await getCurrencyConfig();
     const variants =
@@ -127,6 +135,7 @@ export const POST: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ request
     });
     return jsonResponse({ product }, 201);
   } catch (error) {
+    if (isSkuConflict(error)) return jsonError('SKU is already used by another variant', 409);
     logger.error('Create product failed', { error });
     return jsonError('Failed to create product', 500);
   }

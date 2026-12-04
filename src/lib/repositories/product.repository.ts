@@ -11,6 +11,7 @@ import { prisma } from '@/lib/db';
 import { syncAutoPrices } from '@/lib/pricing/auto-price-sync';
 import { pricesToWrite } from '@/lib/pricing/auto-price';
 import { getCurrencyConfig } from '@/lib/dashboard/currencies';
+import { normalizeSku } from '@/lib/products/sku';
 import { withTenantData, withTenantWhere } from './tenant-helpers';
 
 export interface VariantOptionInput {
@@ -147,8 +148,9 @@ export class PrismaProductRepository implements IProductRepository {
             : null;
         const variant = await tx.productVariant.create({
           data: {
+            tenantId: product.tenantId,
             productId: product.id,
-            sku: v.sku ?? null,
+            sku: normalizeSku(v.sku),
             title: v.title,
             position: v.position ?? vi,
             inventoryQuantity: v.inventoryQuantity ?? 0,

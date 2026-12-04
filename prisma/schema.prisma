@@ -207,9 +207,11 @@ model Product {
 
 model ProductVariant {
   id                String          @id @default(cuid())
+  tenantId          String          @default("default")
   productId         String
   product           Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
-  sku               String?
+  /// Unique per tenant; the database fills it in when a variant is saved without one.
+  sku               String          @default(dbgenerated("('SKU-'::text || upper(substr(md5((random())::text), 1, 10)))"))
   title             String
   position          Int             @default(0)
   inventoryQuantity Int             @default(0)
@@ -225,8 +227,8 @@ model ProductVariant {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
+  @@unique([tenantId, sku])
   @@index([productId])
-  @@index([sku])
   @@map("product_variants")
 }
 

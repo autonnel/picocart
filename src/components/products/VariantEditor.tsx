@@ -142,6 +142,7 @@ const VariantEditor: React.FC<VariantEditorProps> = ({ variants, images, onChang
                   <td className="px-3 py-2">
                     <input
                       className="w-full h-8 px-2 text-[12.5px] border border-ds-line rounded-[6px] bg-ds-card focus:outline-none focus:ring-2 focus:ring-ds-accent"
+                      placeholder="Auto-generated"
                       value={v.sku}
                       onChange={(e) => update(v.clientId, { sku: e.target.value })}
                     />

@@ -10,6 +10,7 @@ import { syncAutoPrices } from '@/lib/pricing/auto-price-sync';
 import { getCurrencyConfig } from '@/lib/dashboard/currencies';
 import { forceDefaultCurrencyManual, pricesToWrite } from '@/lib/pricing/auto-price';
 import { createLogger } from '@/lib/logger';
+import { findSkuConflict, isSkuConflict, normalizeSku } from '@/lib/products/sku';
 
 const logger = createLogger('Api:ProductDetail');
 
@@ -127,6 +128,20 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
       };
     }
 
+    const existingSku = new Map(existing.variants.map((row) => [row.id, row.sku]));
+    if (variantPlan) {
+      const upsertIds = new Set(variantPlan.upsert.map((v) => v.id).filter(Boolean));
+      const removed = new Set(variantPlan.remove);
+      const untouched = existing.variants
+        .filter((row) => !upsertIds.has(row.id) && !removed.has(row.id))
+        .map((row) => row.sku);
+      const upserted = variantPlan.upsert.map(
+        (v) => normalizeSku(v.sku) ?? (v.id ? existingSku.get(v.id) : undefined),
+      );
+      const skuConflict = await findSkuConflict(existing.tenantId, [...untouched, ...upserted], id);
+      if (skuConflict) return jsonError(skuConflict, 409);
+    }
+
     await prisma.$transaction(async (tx) => {
       const productData: Prisma.ProductUpdateInput = {};
       if (data.title !== undefined) productData.title = data.title;
@@ -184,11 +199,18 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
         for (const variantId of variantPlan.remove) {
           await tx.productVariant.delete({ where: { id: variantId } });
         }
+        // Park changed SKUs first so variants can swap SKUs without hitting the unique index.
+        for (const v of variantPlan.upsert) {
+          const sku = normalizeSku(v.sku);
+          if (v.id && sku && sku !== existingSku.get(v.id)) {
+            await tx.productVariant.update({ where: { id: v.id }, data: { sku: `~${v.id}` } });
+          }
+        }
         const touchedVariantIds: string[] = [];
         for (let i = 0; i < variantPlan.upsert.length; i++) {
           const v = variantPlan.upsert[i];
           const fields = {
-            sku: v.sku ?? null,
+            sku: normalizeSku(v.sku),
             title: v.title,
             position: v.position ?? i,
             inventoryQuantity: v.inventoryQuantity ?? 0,
@@ -206,7 +228,7 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
             variantId = v.id;
           } else {
             const created = await tx.productVariant.create({
-              data: { ...fields, productId: id, imageId: variantImageId(v) ?? null },
+              data: { ...fields, tenantId: existing.tenantId, productId: id, imageId: variantImageId(v) ?? null },
             });
             variantId = created.id;
           }
@@ -245,6 +267,7 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
     const fresh = await repo.getById(id);
     return jsonResponse({ product: fresh });
   } catch (error) {
+    if (isSkuConflict(error)) return jsonError('SKU is already used by another variant', 409);
     logger.error('Update product failed', { error, productId: id });
     return jsonError('Failed to update product', 500);
   }
