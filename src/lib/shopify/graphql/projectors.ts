@@ -228,6 +228,8 @@ export function projectOrder(order: OrderRecord): Record<string, unknown> {
     displayFinancialStatus: financialStatusEnum(order),
     displayFulfillmentStatus: fulfillmentStatusEnum(order),
     email: order.email ?? null,
+    note: order.note ?? null,
+    tags: order.tags,
     createdAt: order.createdAt.toISOString(),
     currencyCode: currency,
     presentmentCurrencyCode: currency,

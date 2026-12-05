@@ -43,6 +43,7 @@ export interface CreateOrderInput {
   shippingAddress?: Prisma.InputJsonValue | null;
   billingAddress?: Prisma.InputJsonValue | null;
   note?: string | null;
+  tags?: string[];
   externalSource?: string | null;
   externalRef?: string | null;
   trackingNumber?: string | null;
@@ -155,6 +156,7 @@ export class PrismaOrderRepository implements IOrderRepository {
           shippingAddress: input.shippingAddress ?? Prisma.JsonNull,
           billingAddress: input.billingAddress ?? Prisma.JsonNull,
           note: input.note ?? null,
+          tags: input.tags ?? [],
           externalSource: input.externalSource ?? null,
           externalRef: input.externalRef ?? null,
           trackingNumber: input.trackingNumber ?? null,

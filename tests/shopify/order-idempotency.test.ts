@@ -36,6 +36,7 @@ function toOrder(input: CreateOrderInput, n: number) {
     currencyCode: input.currencyCode,
     externalSource: input.externalSource ?? null,
     externalRef: input.externalRef ?? null,
+    tags: input.tags ?? [],
     lineItems: [],
     refunds: [],
     createdAt: NOW,
@@ -127,5 +128,31 @@ describe('order creation idempotency', () => {
     expect((a.body.data as any).draftOrderComplete.draftOrder.order.id).toBe('gid://shopify/Order/ord1');
     expect((b.body.data as any).draftOrderComplete.draftOrder.order.id).toBe('gid://shopify/Order/ord1');
     expect(stored).toHaveLength(1);
+  });
+});
+
+describe('order tags', () => {
+  const TAGGED = `mutation OrderCreate($order: OrderCreateOrderInput!) {
+  orderCreate(order: $order) { order { id tags } userErrors { field message } }
+}`;
+
+  it('stores trimmed, de-duplicated tags and returns them', async () => {
+    const order = { ...ORDER, tags: [' autonnel:order:123 ', 'autonnel:order:123', '', 'vip'] };
+    const res = await executeGraphql({ query: TAGGED, variables: { order } }, { writeAccess: true });
+    expect(stored[0].tags).toEqual(['autonnel:order:123', 'vip']);
+    expect((res.body.data as any).orderCreate.order.tags).toEqual(['autonnel:order:123', 'vip']);
+  });
+
+  it('accepts a comma-separated tag string', async () => {
+    await executeGraphql({ query: TAGGED, variables: { order: { ...ORDER, tags: 'a, b' } } }, { writeAccess: true });
+    expect(stored[0].tags).toEqual(['a', 'b']);
+  });
+
+  it('keeps tags through draft complete', async () => {
+    const ctx = { writeAccess: true };
+    const draft = await executeGraphql({ query: DRAFT_CREATE, variables: { input: { ...ORDER, tags: ['autonnel:parent:9'] } } }, ctx);
+    const id = (draft.body.data as any).draftOrderCreate.draftOrder.id as string;
+    await executeGraphql({ query: DRAFT_COMPLETE, variables: { id } }, ctx);
+    expect(stored[0].tags).toEqual(['autonnel:parent:9']);
   });
 });

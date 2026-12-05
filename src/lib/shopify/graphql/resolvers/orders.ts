@@ -24,7 +24,7 @@ interface OrderInputShape {
   shippingAddress?: Record<string, unknown> | null;
   billingAddress?: Record<string, unknown> | null;
   note?: string | null;
-  tags?: string[];
+  tags?: string[] | string;
   financialStatus?: string | null;
   currency?: string;
   presentmentCurrencyCode?: string;
@@ -109,6 +109,12 @@ async function buildLineItems(
   return { lineItems: lines, subtotal, currency };
 }
 
+function orderTags(tags: unknown): string[] {
+  const list = typeof tags === 'string' ? tags.split(',') : Array.isArray(tags) ? tags : [];
+  const cleaned = list.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter(Boolean);
+  return [...new Set(cleaned)];
+}
+
 const IDEMPOTENCY_SOURCE = 'idempotency-key';
 
 // A client retry after a lost response must get the order back, not a second one.
@@ -131,6 +137,7 @@ async function createPaidOrder(input: OrderInputShape, idempotencyKey: string | 
     shippingAddress: (input.shippingAddress ?? undefined) as Prisma.InputJsonValue | undefined,
     billingAddress: (input.billingAddress ?? undefined) as Prisma.InputJsonValue | undefined,
     note: input.note ?? null,
+    tags: orderTags(input.tags),
     customer: input.email ? { email: input.email } : null,
     lineItems,
     ...(idempotencyKey ? { externalSource: IDEMPOTENCY_SOURCE, externalRef: idempotencyKey } : {}),

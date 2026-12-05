@@ -197,6 +197,7 @@ function fakeOrderRepo(opts: { onCreate?: (input: CreateOrderInput) => void } = 
     shippingAddress: { firstName: 'John', lastName: 'Doe', address1: '1 Main', city: 'NY', countryCode: 'US', zip: '10001' },
     billingAddress: null,
     note: null,
+    tags: [],
     externalSource: null,
     externalRef: null,
     trackingNumber: 'TRACK123',

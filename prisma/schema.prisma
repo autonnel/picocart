@@ -306,6 +306,7 @@ model Order {
   shippingAddress   Json?
   billingAddress    Json?
   note              String?
+  tags              String[]               @default([])
   externalSource    String?
   externalRef       String?
   trackingNumber    String?
