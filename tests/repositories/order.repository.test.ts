@@ -47,6 +47,23 @@ describe('PrismaOrderRepository', () => {
     expect(order.tenantId).toBe('tA');
   });
 
+  it('lists tracked orders by updatedAt with a keyset cursor, scoped to the tenant', async () => {
+    if (skipNoDb()) return;
+    const repo = new PrismaOrderRepository();
+    const [a, , c] = await runWithTenant({ id: 'tA' }, async () => [
+      await makeOrder(repo, { trackingNumber: 'LP1', fulfillmentStatus: 'SHIPPED' }),
+      await makeOrder(repo),
+      await makeOrder(repo, { trackingNumber: 'LP3' }),
+    ]);
+    await runWithTenant({ id: 'tB' }, () => makeOrder(repo, { trackingNumber: 'LPB' }));
+    const all = await runWithTenant({ id: 'tA' }, () => repo.listTracked());
+    expect(all.map((o) => o.id)).toEqual([a.id, c.id]);
+    const rest = await runWithTenant({ id: 'tA' }, () => repo.listTracked({ after: { updatedAt: a.updatedAt, id: a.id } }));
+    expect(rest.map((o) => o.id)).toEqual([c.id]);
+    const recent = await runWithTenant({ id: 'tA' }, () => repo.listTracked({ updatedAtMin: new Date(c.updatedAt.getTime() + 1) }));
+    expect(recent).toEqual([]);
+  });
+
   it('generates sequential order numbers per tenant', async () => {
     if (skipNoDb()) return;
     const repo = new PrismaOrderRepository();

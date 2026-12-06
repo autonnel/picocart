@@ -7,6 +7,7 @@ import {
   resolveDraftOrderComplete,
 } from './resolvers/orders';
 import { resolveOrderFulfillments } from './resolvers/fulfillments';
+import { resolveOrderFulfillmentUpdate, resolveTrackedOrders } from './resolvers/tracked-orders';
 import { resolveRefundCreate } from './resolvers/refunds';
 import { resolveCurrencyRates } from './resolvers/currency-rates';
 import { resolveMarkets } from './resolvers/markets';
@@ -32,6 +33,8 @@ const OPERATIONS: Record<string, OperationDef> = {
   VariantInventory: { resolve: resolveVariantInventory, requiresWrite: false },
   Order: { resolve: resolveOrder, requiresWrite: false },
   OrderFulfillments: { resolve: resolveOrderFulfillments, requiresWrite: false },
+  TrackedOrders: { resolve: resolveTrackedOrders, requiresWrite: false },
+  OrderFulfillmentUpdate: { resolve: resolveOrderFulfillmentUpdate, requiresWrite: true },
   OrderCreate: { resolve: resolveOrderCreate, requiresWrite: true },
   DraftOrderCreate: { resolve: resolveDraftOrderCreate, requiresWrite: true },
   DraftOrderComplete: { resolve: resolveDraftOrderComplete, requiresWrite: true },

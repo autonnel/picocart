@@ -215,6 +215,7 @@ function fakeOrderRepo(opts: { onCreate?: (input: CreateOrderInput) => void } = 
       return order;
     },
     getById: async () => order,
+    listTracked: async () => [order],
     findByExternalRef: async () => null,
     list: async () => [order],
     updateStatus: async () => order,

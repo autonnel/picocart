@@ -60,6 +60,15 @@ export interface ListOrdersOptions {
   limit?: number;
 }
 
+// Orders that carry a tracking number, oldest change first, for shipment trackers.
+// `after` continues from the last row of the previous page (updatedAt, id).
+export interface ListTrackedOrdersOptions {
+  updatedAtMin?: Date;
+  createdAtMin?: Date;
+  after?: { updatedAt: Date; id: string };
+  limit?: number;
+}
+
 export type OrderWithRelations = Order & {
   lineItems: OrderLineItem[];
   refunds: OrderRefund[];
@@ -70,6 +79,7 @@ export interface IOrderRepository {
   getById(id: string): Promise<OrderWithRelations | null>;
   findByExternalRef(externalSource: string, externalRef: string): Promise<OrderWithRelations | null>;
   list(options?: ListOrdersOptions): Promise<OrderWithRelations[]>;
+  listTracked(options?: ListTrackedOrdersOptions): Promise<OrderWithRelations[]>;
   updateStatus(
     id: string,
     statuses: { financialStatus?: OrderFinancialStatus; fulfillmentStatus?: OrderFulfillmentStatus },
@@ -252,6 +262,24 @@ export class PrismaOrderRepository implements IOrderRepository {
       where,
       include: orderInclude,
       orderBy: { id: 'asc' },
+      take: limit,
+    });
+    return result as OrderWithRelations[];
+  }
+
+  async listTracked(options: ListTrackedOrdersOptions = {}): Promise<OrderWithRelations[]> {
+    const and: Prisma.OrderWhereInput[] = [{ trackingNumber: { not: null } }, { NOT: { trackingNumber: '' } }];
+    if (options.updatedAtMin) and.push({ updatedAt: { gte: options.updatedAtMin } });
+    if (options.createdAtMin) and.push({ createdAt: { gte: options.createdAtMin } });
+    if (options.after) {
+      const { updatedAt, id } = options.after;
+      and.push({ OR: [{ updatedAt: { gt: updatedAt } }, { updatedAt, id: { gt: id } }] });
+    }
+    const limit = Math.min(Math.max(options.limit ?? 50, 1), 250);
+    const result = await prisma.order.findMany({
+      where: withTenantWhere({ AND: and }),
+      include: orderInclude,
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
       take: limit,
     });
     return result as OrderWithRelations[];

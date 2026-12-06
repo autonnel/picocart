@@ -73,6 +73,17 @@ catalog and order integration: product / variant queries (including
 `contextualPricing` for multi-currency), order creation and lookup, and
 refunds. It is not a complete Shopify implementation.
 
+Two picocart-only operations serve shipment trackers:
+
+- `query TrackedOrders($first: Int, $after: String, $updatedAtMin: DateTime, $createdAtMin: DateTime)`
+  returns `trackedOrders { nodes pageInfo { hasNextPage endCursor } }`: orders
+  that have a tracking number, oldest change first. Each node is the usual order
+  plus `orderNumber`, `updatedAt`, `fulfillmentStatus` (`UNFULFILLED`, `SHIPPED`,
+  `DELIVERED`), `trackingNumber` and `trackingCompany`.
+- `mutation OrderFulfillmentUpdate($id: ID!, $status: String!)` sets the
+  fulfillment status (needs a key with write access) and returns
+  `orderFulfillmentUpdate { order userErrors }`.
+
 ## Deployment
 
 ### Node / Docker
