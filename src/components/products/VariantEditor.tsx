@@ -1,10 +1,14 @@
 import * as React from 'react';
+import type { Definition } from '@/lib/metafields/types';
+import MetafieldInputs from '../MetafieldInputs';
 import type { ImageDraft, VariantDraft } from './types';
 import { newClientId } from './types';
 
 export interface VariantEditorProps {
   variants: VariantDraft[];
   images: ImageDraft[];
+  metafieldDefinitions: Definition[];
+  metafieldsDisabled?: boolean;
   onChange: (next: VariantDraft[]) => void;
 }
 
@@ -88,7 +92,15 @@ const VariantImagePicker: React.FC<{
   );
 };
 
-const VariantEditor: React.FC<VariantEditorProps> = ({ variants, images, onChange }) => {
+const VariantEditor: React.FC<VariantEditorProps> = ({ variants, images, metafieldDefinitions, metafieldsDisabled, onChange }) => {
+  const [openRows, setOpenRows] = React.useState<ReadonlySet<string>>(new Set());
+
+  const toggleRow = (key: string) => {
+    const next = new Set(openRows);
+    if (!next.delete(key)) next.add(key);
+    setOpenRows(next);
+  };
+
   const update = (clientId: string, patch: Partial<VariantDraft>) => {
     onChange(variants.map((v) => (v.clientId === clientId ? { ...v, ...patch } : v)));
   };
@@ -130,8 +142,12 @@ const VariantEditor: React.FC<VariantEditorProps> = ({ variants, images, onChang
             {variants.map((v) => {
               const optionsText = v.options.map((o) => `${o.name}=${o.value}`).join(', ');
               const isLast = variants.length <= 1;
+              // Saving regenerates clientId, so saved variants are tracked by id to stay open.
+              const rowKey = v.id ?? v.clientId;
+              const open = metafieldDefinitions.length > 0 && openRows.has(rowKey);
               return (
-                <tr key={v.clientId} className="border-b border-[#F3F4F6]">
+                <React.Fragment key={v.clientId}>
+                <tr className={open ? undefined : 'border-b border-[#F3F4F6]'}>
                   <td className="px-3 py-2 w-[60px]">
                     <VariantImagePicker
                       images={images}
@@ -186,7 +202,17 @@ const VariantEditor: React.FC<VariantEditorProps> = ({ variants, images, onChang
                       onChange={(e) => update(v.clientId, { position: parseInt(e.target.value, 10) || 0 })}
                     />
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2 text-right whitespace-nowrap">
+                    {metafieldDefinitions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => toggleRow(rowKey)}
+                        aria-expanded={open}
+                        className="mr-3 text-[12px] text-ds-ink hover:underline"
+                      >
+                        Metafields {open ? '▴' : '▾'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => remove(v.clientId)}
@@ -198,6 +224,21 @@ const VariantEditor: React.FC<VariantEditorProps> = ({ variants, images, onChang
                     </button>
                   </td>
                 </tr>
+                {open && (
+                  <tr className="border-b border-[#F3F4F6]">
+                    <td colSpan={6} className="px-3 pt-1 pb-4">
+                      <div className="rounded-[8px] border border-ds-line bg-ds-surface2 p-4">
+                        <MetafieldInputs
+                          definitions={metafieldDefinitions}
+                          fields={v.metafields ?? []}
+                          disabled={metafieldsDisabled}
+                          onChange={(metafields) => update(v.clientId, { metafields })}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               );
             })}
           </tbody>

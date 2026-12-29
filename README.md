@@ -88,7 +88,7 @@ Two picocart-only operations serve shipment trackers:
 
 Use **Settings → Custom data** to define fields for products, variants, orders, line items and customers. Choose the resource, then enter a display name, key and type. The display name can be changed later. A definition can be deleted only after all its values have been cleared. Managing definitions requires the **Settings: Custom data** permission.
 
-Each record shows the defined fields by display name, with empty inputs for missing values. Product and variant values are saved with the product. On orders and customers use **Save metafields**. Clear an input to remove that record's value. All API writers must use a definition created in advance for the matching owner type.
+Each record shows the defined fields by display name, with empty inputs for missing values. Product and variant values are saved with the product; each row on the **Variants** tab has a **Metafields** button that opens its fields. On orders and customers use **Save metafields**. Clear an input to remove that record's value. All API writers must use a definition created in advance for the matching owner type.
 
 - `single_line_text_field` accepts nonempty text on one line.
 - `number_decimal` accepts finite numbers or decimal strings. API responses return both types as strings.

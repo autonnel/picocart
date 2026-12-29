@@ -92,6 +92,34 @@ describe('PrismaOrderRepository', () => {
     expect(shipped).toHaveLength(1);
   });
 
+  it('pages newest first, including orders created in the same millisecond', async () => {
+    if (skipNoDb() || !prisma) return;
+    const repo = new PrismaOrderRepository();
+    const ids = await runWithTenant({ id: 'tA' }, async () => {
+      const created: string[] = [];
+      for (let i = 0; i < 5; i++) created.push((await makeOrder(repo, { financialStatus: i === 2 ? 'PENDING' : 'PAID' })).id);
+      return created;
+    });
+    const foreign = await runWithTenant({ id: 'tB' }, () => makeOrder(repo));
+    // Reverse id order for the oldest and newest, and a tie between the middle three.
+    const days = [5, 3, 3, 3, 1];
+    for (const [i, id] of ids.entries()) {
+      await prisma.order.update({ where: { id }, data: { createdAt: new Date(Date.UTC(2026, 0, days[i])) } });
+    }
+    const tied = ids.slice(1, 4).sort().reverse();
+    const expected = [ids[0], ...tied, ids[4]];
+    const page = (options: object) => runWithTenant({ id: 'tA' }, async () =>
+      (await repo.list({ newestFirst: true, ...options })).map((o) => o.id));
+
+    expect(await page({})).toEqual(expected);
+    expect(await page({ limit: 2 })).toEqual(expected.slice(0, 2));
+    expect(await page({ limit: 2, beforeId: expected[1] })).toEqual(expected.slice(2, 4));
+    expect(await page({ limit: 2, beforeId: expected[3] })).toEqual(expected.slice(4));
+    expect(await page({ financialStatus: 'PAID', beforeId: ids[2] })).toEqual(
+      expected.slice(expected.indexOf(ids[2]) + 1));
+    expect(await page({ beforeId: foreign.id })).toEqual(expected);
+  });
+
   it('addRefund flips status to PARTIALLY_REFUNDED then REFUNDED', async () => {
     if (skipNoDb()) return;
     const repo = new PrismaOrderRepository();

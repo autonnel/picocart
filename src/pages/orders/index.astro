@@ -33,10 +33,10 @@ const fulfillmentStatus: OrderFulfillmentStatus | undefined = FUL_VALUES.include
   : undefined;
 
 const limit = 25;
-const sinceId = sp.get('sinceId') || undefined;
+const beforeId = sp.get('before') || undefined;
 
 const repo = getOrderRepository();
-const fetched = await repo.list({ financialStatus, fulfillmentStatus, sinceId, limit: limit + 1 });
+const fetched = await repo.list({ financialStatus, fulfillmentStatus, newestFirst: true, beforeId, limit: limit + 1 });
 const hasMore = fetched.length > limit;
 const items = hasMore ? fetched.slice(0, limit) : fetched;
 const lastId = items.length > 0 ? items[items.length - 1].id : null;
@@ -52,7 +52,7 @@ const customerMap = new Map(customers.map((c) => [c.id, c]));
 
 function chipHref(name: 'financialStatus' | 'fulfillmentStatus', value?: string): string {
   const params = new URLSearchParams(url.searchParams);
-  params.delete('sinceId');
+  params.delete('before');
   if (value) params.set(name, value);
   else params.delete(name);
   const qs = params.toString();
@@ -62,7 +62,7 @@ function chipHref(name: 'financialStatus' | 'fulfillmentStatus', value?: string)
 function nextHref(): string {
   if (!lastId) return '#';
   const params = new URLSearchParams(url.searchParams);
-  params.set('sinceId', lastId);
+  params.set('before', lastId);
   return `/orders?${params.toString()}`;
 }
 
@@ -155,7 +155,7 @@ function fmtDate(d: Date): string {
               : o.email || '—';
             const itemCount = o.lineItems.reduce((s, li) => s + li.quantity, 0);
             return (
-              <tr class="hover:bg-ds-surface2 transition-colors">
+              <tr data-row-link class="cursor-pointer hover:bg-ds-surface2 transition-colors">
                 <td class="px-4 py-3 text-[13.5px] border-b border-[#F3F4F6]">
                   <a href={`/orders/${o.id}`} class="text-ds-ink font-medium hover:underline no-underline font-ds-mono tabular">
                     #{o.orderNumber}
@@ -192,3 +192,17 @@ function fmtDate(d: Date): string {
     </div>
   </div>
 </AdminLayout>
+
+<script>
+  for (const row of document.querySelectorAll<HTMLTableRowElement>('tr[data-row-link]')) {
+    const link = row.querySelector('a');
+    if (!link) continue;
+    const open = (event: MouseEvent) => {
+      if ((event.target as Element).closest('a') || event.button > 1) return;
+      if (event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey) window.open(link.href, '_blank', 'noopener');
+      else if (!window.getSelection()?.toString()) window.location.href = link.href;
+    };
+    row.addEventListener('click', open);
+    row.addEventListener('auxclick', open);
+  }
+</script>

@@ -60,6 +60,9 @@ export interface ListOrdersOptions {
   fulfillmentStatus?: OrderFulfillmentStatus;
   updatedAtMin?: Date;
   sinceId?: string;
+  newestFirst?: boolean;
+  // Continues a newestFirst listing after this order.
+  beforeId?: string;
   limit?: number;
 }
 
@@ -261,12 +264,19 @@ export class PrismaOrderRepository implements IOrderRepository {
     if (options.fulfillmentStatus) where.fulfillmentStatus = options.fulfillmentStatus;
     if (options.updatedAtMin) where.updatedAt = { gte: options.updatedAtMin };
     if (options.sinceId) where.id = { gt: options.sinceId };
+    if (options.newestFirst && options.beforeId) {
+      const last = await prisma.order.findFirst({
+        where: withTenantWhere({ id: options.beforeId }),
+        select: { id: true, createdAt: true },
+      });
+      if (last) where.OR = [{ createdAt: { lt: last.createdAt } }, { createdAt: last.createdAt, id: { lt: last.id } }];
+    }
 
     const limit = Math.min(Math.max(options.limit ?? 50, 1), 250);
     const result = await prisma.order.findMany({
       where,
       include: orderInclude,
-      orderBy: { id: 'asc' },
+      orderBy: options.newestFirst ? [{ createdAt: 'desc' }, { id: 'desc' }] : { id: 'asc' },
       take: limit,
     });
     return result as OrderWithRelations[];
