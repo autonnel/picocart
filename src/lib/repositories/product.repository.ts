@@ -1,3 +1,4 @@
+import { prepareFields } from '@/lib/metafields/store';
 import type {
   Prisma,
   Product,
@@ -28,6 +29,7 @@ export interface VariantPriceInput {
 }
 
 export interface VariantInput {
+  metafields?: unknown;
   sku?: string | null;
   title: string;
   position?: number;
@@ -48,6 +50,7 @@ export interface ProductImageInput {
 }
 
 export interface CreateProductInput {
+  metafields?: unknown;
   handle: string;
   title: string;
   description?: string | null;
@@ -120,6 +123,7 @@ export class PrismaProductRepository implements IProductRepository {
           vendor: input.vendor ?? null,
           productType: input.productType ?? null,
           tags: input.tags ?? [],
+          metafields: input.metafields === undefined ? undefined : await prepareFields(tx, 'Product', input.metafields),
         }),
       });
 
@@ -151,6 +155,7 @@ export class PrismaProductRepository implements IProductRepository {
             tenantId: product.tenantId,
             productId: product.id,
             sku: normalizeSku(v.sku),
+            metafields: v.metafields === undefined ? undefined : await prepareFields(tx, 'ProductVariant', v.metafields),
             title: v.title,
             position: v.position ?? vi,
             inventoryQuantity: v.inventoryQuantity ?? 0,

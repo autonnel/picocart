@@ -1,3 +1,5 @@
+import { fieldsSchema } from '@/lib/metafields/validation';
+import { FieldError } from '@/lib/metafields/store';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { withAuth, jsonResponse, jsonError } from '@/lib/api-helpers';
@@ -37,6 +39,7 @@ const VariantOptionSchema = z.object({
 });
 
 const VariantSchema = z.object({
+  metafields: fieldsSchema.optional(),
   sku: z.string().nullable().optional(),
   title: z.string().min(1),
   position: z.number().int().optional(),
@@ -65,6 +68,7 @@ const CreateProductSchema = z.object({
   vendor: z.string().nullable().optional(),
   productType: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
+  metafields: fieldsSchema.optional(),
   variants: z.array(VariantSchema).optional(),
   images: z.array(ImageSchema).optional(),
 });
@@ -130,11 +134,13 @@ export const POST: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ request
       vendor: data.vendor ?? null,
       productType: data.productType ?? null,
       tags: data.tags ?? [],
+      metafields: data.metafields,
       variants,
       images: data.images ?? [],
     });
     return jsonResponse({ product }, 201);
   } catch (error) {
+    if (error instanceof FieldError) return jsonError(error.message, error.status);
     if (isSkuConflict(error)) return jsonError('SKU is already used by another variant', 409);
     logger.error('Create product failed', { error });
     return jsonError('Failed to create product', 500);

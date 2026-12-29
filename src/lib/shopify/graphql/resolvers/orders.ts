@@ -12,6 +12,7 @@ export interface UserError {
 }
 
 interface OrderInputLine {
+  metafields?: unknown;
   variantId?: string | null;
   quantity?: number | null;
   priceSet?: { shopMoney?: { amount: string; currencyCode: string } };
@@ -19,6 +20,7 @@ interface OrderInputLine {
 }
 
 interface OrderInputShape {
+  metafields?: unknown;
   email?: string | null;
   lineItems?: OrderInputLine[];
   shippingAddress?: Record<string, unknown> | null;
@@ -74,15 +76,16 @@ async function buildLineItems(
   const currency = (input.currency ?? input.presentmentCurrencyCode)?.toUpperCase() || fallbackCurrency;
 
   for (const li of input.lineItems ?? []) {
+    const fields = li.metafields === undefined ? {} : { metafields: li.metafields };
     const quantity = li.quantity ?? 1;
     const variantId = li.variantId ? decodeGid(li.variantId) : null;
     if (!variantId) {
-      lines.push({ title: 'Item', quantity, price: '0.00' });
+      lines.push({ ...fields, title: 'Item', quantity, price: '0.00' });
       continue;
     }
     const variant = await variantRepo.getById(variantId);
     if (!variant) {
-      lines.push({ variantId, title: 'Item', quantity, price: '0.00' });
+      lines.push({ ...fields, variantId, title: 'Item', quantity, price: '0.00' });
       continue;
     }
     const sentAmount = li.priceSet?.shopMoney?.amount ?? li.originalUnitPriceWithCurrency?.amount;
@@ -97,6 +100,7 @@ async function buildLineItems(
     }
     subtotal += unit * quantity;
     lines.push({
+      ...fields,
       variantId,
       productId: variant.productId,
       title: variant.title || 'Item',
@@ -138,6 +142,7 @@ async function createPaidOrder(input: OrderInputShape, idempotencyKey: string | 
     billingAddress: (input.billingAddress ?? undefined) as Prisma.InputJsonValue | undefined,
     note: input.note ?? null,
     tags: orderTags(input.tags),
+    ...(input.metafields === undefined ? {} : { metafields: input.metafields }),
     customer: input.email ? { email: input.email } : null,
     lineItems,
     ...(idempotencyKey ? { externalSource: IDEMPOTENCY_SOURCE, externalRef: idempotencyKey } : {}),

@@ -84,6 +84,55 @@ Two picocart-only operations serve shipment trackers:
   fulfillment status (needs a key with write access) and returns
   `orderFulfillmentUpdate { order userErrors }`.
 
+### Typed metafields
+
+Use **Settings → Custom data** to define fields for products, variants, orders, line items and customers. Choose the resource, then enter a display name, key and type. The display name can be changed later. A definition can be deleted only after all its values have been cleared. Managing definitions requires the **Settings: Custom data** permission.
+
+Each record shows the defined fields by display name, with empty inputs for missing values. Product and variant values are saved with the product. On orders and customers use **Save metafields**. Clear an input to remove that record's value. All API writers must use a definition created in advance for the matching owner type.
+
+- `single_line_text_field` accepts nonempty text on one line.
+- `number_decimal` accepts finite numbers or decimal strings. API responses return both types as strings.
+- Keys must be unique within a resource type and use 2-64 ASCII letters, digits, underscores or hyphens. The settings API uses `displayName` for the editable label. Each owner supports up to 100 fields.
+
+The GraphQL endpoint dispatches by operation name. Use the exact names and variable keys below. Owner GIDs use `Product`, `ProductVariant`, `Order`, `LineItem` or `Customer`. Write operations require a write-enabled key and take up to 25 fields in one transaction.
+
+```graphql
+mutation MetafieldsSet($metafields: [MetafieldsSetInput!]!) {
+  metafieldsSet(metafields: $metafields) {
+    metafields { key type value }
+    userErrors { field message }
+  }
+}
+```
+
+```json
+{
+  "metafields": [
+    { "ownerId": "gid://shopify/Product/PRODUCT_ID", "key": "material", "type": "single_line_text_field", "value": "Cotton" },
+    { "ownerId": "gid://shopify/Product/PRODUCT_ID", "key": "length_cm", "type": "number_decimal", "value": "32.5" }
+  ]
+}
+```
+
+```graphql
+query Metafields($id: ID!) {
+  node(id: $id) { ... on HasMetafields { metafields(first: 100) { nodes { key type value } } } }
+}
+
+mutation MetafieldsDelete($metafields: [MetafieldIdentifierInput!]!) {
+  metafieldsDelete(metafields: $metafields) {
+    deletedMetafields { ownerId key }
+    userErrors { field message }
+  }
+}
+```
+
+For deletion, pass only `ownerId` and `key` per item. Product and order queries also return `metafields.nodes`. When creating an order, pass `order.metafields` or `order.lineItems[].metafields` without owner IDs. For the session API use `GET /api/metafields?ownerType=Product&id=PRODUCT_ID` and send one field with PUT or its key with DELETE. Product and variant create/update payloads also accept a full `metafields` array. Omitting the array preserves saved fields.
+
+For an existing database apply the [metafields upgrade](prisma/upgrade/2026-12-28-metafields/1-before-deploy.sql) followed by the [custom data upgrade](prisma/upgrade/2026-12-28-custom-data/1-before-deploy.sql) and [admin permission upgrade](prisma/upgrade/2026-12-28-custom-data/2-admin-permission.sql) before deployment and regenerate the Prisma client. Existing definitions initially use their key as the display name.
+
+When upgrading to key-only metafields, run the [key migration](prisma/upgrade/2026-12-28-metafield-keys/1-before-deploy.sql) before deployment. Resolve any duplicate keys for the same resource type before retrying. Once all instances are upgraded, run the [cleanup](prisma/upgrade/2026-12-28-metafield-keys/2-after-deploy.sql).
+
 ## Deployment
 
 ### Node / Docker

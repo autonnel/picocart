@@ -198,6 +198,7 @@ model Product {
   images         ProductImage[]
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
+  metafields     Json @default("[]")
 
   @@unique([tenantId, handle])
   @@index([tenantId])
@@ -226,6 +227,7 @@ model ProductVariant {
   lineItems         OrderLineItem[]
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
+  metafields     Json @default("[]")
 
   @@unique([tenantId, sku])
   @@index([productId])
@@ -315,6 +317,7 @@ model Order {
   refunds           OrderRefund[]
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
+  metafields     Json @default("[]")
 
   @@unique([tenantId, orderNumber])
   @@index([tenantId])
@@ -337,6 +340,7 @@ model OrderLineItem {
   quantity      Int
   price         Decimal         @db.Decimal(12, 2)
   totalDiscount Decimal         @default(0) @db.Decimal(12, 2)
+  metafields     Json @default("[]")
 
   @@index([orderId])
   @@map("order_line_items")
@@ -371,8 +375,20 @@ model Customer {
   orders      Order[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  metafields     Json @default("[]")
 
   @@unique([tenantId, email])
   @@index([tenantId])
   @@map("customers")
+}
+
+model MetafieldDefinition {
+  displayName String @default("") @map("name")
+  tenantId    String @default("default")
+  ownerType   String
+  key         String
+  type        String
+
+  @@id([tenantId, ownerType, key])
+  @@map("metafield_definitions")
 }

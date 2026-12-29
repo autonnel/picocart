@@ -8,6 +8,8 @@ export type GidType =
   | 'Product'
   | 'ProductVariant'
   | 'Order'
+  | 'LineItem'
+  | 'Customer'
   | 'DraftOrder'
   | 'Refund'
   | 'Fulfillment'

@@ -1,0 +1,17 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { checkAuth } from '@/lib/auth/middleware';
+import { userHasFeature, FEATURES } from '@/lib/permissions';
+import { definitions } from '@/lib/metafields/store';
+import CustomDataPanel from '@/components/settings/CustomDataPanel';
+
+const auth = await checkAuth(Astro);
+if (!auth.authenticated || !auth.user) return Astro.redirect('/login');
+if (!(await userHasFeature(auth.user.id, FEATURES.SETTINGS_CUSTOM_DATA))) return Astro.redirect('/');
+
+const initial = await definitions('Product');
+---
+
+<AdminLayout title="Custom data" activeNav="settings.custom-data">
+  <CustomDataPanel client:load initial={initial} />
+</AdminLayout>

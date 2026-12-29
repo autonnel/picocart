@@ -1,4 +1,5 @@
 ---
+import Metafields from '@/components/Metafields';
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import { checkAuth } from '@/lib/auth/middleware';
 import { userHasFeature, FEATURES } from '@/lib/permissions';
@@ -182,6 +183,12 @@ const breadcrumbs = [
             initialFulfillmentStatus={order.fulfillmentStatus}
           />
         </div>
+        <Metafields client:load targets={[
+          { ownerType: 'Order', id: order.id, label: 'Order #' + order.orderNumber },
+          ...order.lineItems.map((li, i) => ({
+            ownerType: 'LineItem' as const, id: li.id, label: 'Item ' + (i + 1) + ' · ' + (li.sku || li.title),
+          })),
+        ]} />
       </div>
 
       <div class="space-y-5">

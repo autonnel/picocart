@@ -1,4 +1,5 @@
 ---
+import Metafields from '@/components/Metafields';
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import { checkAuth } from '@/lib/auth/middleware';
 import { userHasFeature, FEATURES } from '@/lib/permissions';
@@ -72,7 +73,8 @@ const breadcrumbs = [
       />
     </div>
 
-    <div class="lg:col-span-2">
+    <div class="lg:col-span-2 space-y-5">
+      <Metafields client:load targets={[{ ownerType: 'Customer', id, label: customer.email }]} />
       <div class="bg-ds-card border border-ds-line rounded-[10px] shadow-[0_1px_2px_rgba(17,24,39,.04)]">
         <div class="px-6 pt-5 pb-3 text-[14px] font-semibold text-ds-ink">Orders</div>
         <div class="overflow-x-auto">

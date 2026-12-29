@@ -1,3 +1,4 @@
+import { fieldChanges, storedFields, type Field } from '@/lib/metafields/types';
 import { formatPriceInput } from '@/lib/pricing/auto-price';
 
 export type ProductStatus = 'ACTIVE' | 'DRAFT' | 'ARCHIVED';
@@ -18,6 +19,7 @@ export interface VariantPriceDraft {
 }
 
 export interface VariantDraft {
+  metafields?: Field[];
   clientId: string;
   id?: string;
   sku: string;
@@ -38,6 +40,7 @@ export interface ImageDraft {
 }
 
 export interface ProductDraft {
+  metafields?: Field[];
   id?: string;
   title: string;
   handle: string;
@@ -90,6 +93,7 @@ export function fromServer(input: any): ProductDraft {
   }));
   return {
     id: input.id,
+    metafields: storedFields(input.metafields),
     title: input.title ?? '',
     handle: input.handle ?? '',
     description: input.description ?? '',
@@ -101,6 +105,7 @@ export function fromServer(input: any): ProductDraft {
     variants: (input.variants ?? []).map((v: any, i: number) => ({
       clientId: newClientId(),
       id: v.id,
+      metafields: storedFields(v.metafields),
       sku: v.sku ?? '',
       title: v.title ?? '',
       position: v.position ?? i,
@@ -139,8 +144,10 @@ export function toServerPayload(draft: ProductDraft) {
     vendor: draft.vendor || null,
     productType: draft.productType || null,
     tags: draft.tags,
+    ...(!draft.id && draft.metafields?.length ? { metafields: draft.metafields } : {}),
     variants: draft.variants.map((v, i) => ({
       id: v.id,
+      ...(!v.id && v.metafields?.length ? { metafields: v.metafields } : {}),
       sku: v.sku || null,
       title: v.title,
       position: v.position ?? i,
@@ -174,6 +181,7 @@ type ServerPayload = ReturnType<typeof toServerPayload>;
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function toServerPatch(draft: ProductDraft, baseline: ProductDraft): Partial<ServerPayload> & {
+  metafieldChanges?: { variantId?: string; changes: NonNullable<ReturnType<typeof fieldChanges>> }[];
   variantChanges?: { upsert: ServerPayload['variants']; remove: string[] };
 } {
   const next = toServerPayload(draft);
@@ -189,5 +197,15 @@ export function toServerPatch(draft: ProductDraft, baseline: ProductDraft): Part
   const keptIds = new Set(next.variants.filter((v) => v.id).map((v) => v.id as string));
   const remove = [...prevById.keys()].filter((id) => !keptIds.has(id));
   if (upsert.length > 0 || remove.length > 0) patch.variantChanges = { upsert, remove };
+  const productFields = fieldChanges(baseline.metafields ?? [], draft.metafields ?? []);
+  const oldVariants = new Map(baseline.variants.map(v => [v.id, v]));
+  const updates = draft.variants.flatMap(v => {
+    if (!v.id) return [];
+    const changes = fieldChanges(oldVariants.get(v.id)?.metafields ?? [], v.metafields ?? []);
+    return changes ? [{ variantId: v.id, changes }] : [];
+  });
+  if (productFields || updates.length) {
+    patch.metafieldChanges = [...(productFields ? [{ changes: productFields }] : []), ...updates];
+  }
   return patch;
 }

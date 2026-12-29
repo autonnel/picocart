@@ -1,3 +1,4 @@
+import { connection } from '../metafields';
 import { getProductRepository } from '@/lib/repositories/product.repository';
 import { getVariantRepository } from '@/lib/repositories/variant.repository';
 import { decodeGid, encodeGid } from '../gid';
@@ -36,6 +37,7 @@ export async function resolveVariant(vars: GraphqlVariables): Promise<Record<str
     productVariant: {
       id: encodeGid('ProductVariant', variant.id),
       product: projectProduct(product, currency),
+      metafields: connection(variant.metafields),
     },
   };
 }

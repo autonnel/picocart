@@ -1,3 +1,4 @@
+import { resolveMetafields, resolveMetafieldsSet, resolveMetafieldsDelete } from './resolvers/metafields';
 import { resolveProducts, resolveProduct } from './resolvers/products';
 import { resolveProductVariants, resolveVariant, resolveVariantInventory } from './resolvers/variants';
 import {
@@ -25,6 +26,9 @@ export interface OperationDef {
 
 // Routing is by GraphQL operation name. Mutations require write access.
 const OPERATIONS: Record<string, OperationDef> = {
+  Metafields: { resolve: resolveMetafields, requiresWrite: false },
+  MetafieldsSet: { resolve: resolveMetafieldsSet, requiresWrite: true },
+  MetafieldsDelete: { resolve: resolveMetafieldsDelete, requiresWrite: true },
   Products: { resolve: resolveProducts, requiresWrite: false },
   SearchProducts: { resolve: resolveProducts, requiresWrite: false },
   Product: { resolve: resolveProduct, requiresWrite: false },

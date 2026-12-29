@@ -1,3 +1,4 @@
+import { connection } from './metafields';
 // Projectors turn picocart records into Shopify-Admin-GraphQL response shapes.
 // Each object emits the SUPERSET of fields used by the two common client query
 // styles (legacy edges/scalar-price and nodes/contextualPricing), so a single
@@ -74,6 +75,7 @@ export function projectVariant(
   return {
     id: encodeGid('ProductVariant', variant.id),
     title: variant.title,
+    metafields: connection(variant.metafields),
     sku: variant.sku ?? null,
     price: price ? decimalString(price.price as unknown as string) : '0.00',
     compareAtPrice,
@@ -100,6 +102,7 @@ export function projectProduct(product: ProductRecord, currencyCode: string): Re
   return {
     id: encodeGid('Product', product.id),
     title: product.title,
+    metafields: connection(product.metafields),
     handle: product.handle,
     status: statusEnum(product.status),
     descriptionHtml: product.description ?? null,
@@ -178,7 +181,8 @@ function addressNode(addr: unknown): Record<string, unknown> | null {
 function lineItemNode(li: OrderLineItem): Record<string, unknown> {
   const unit = decimalString(li.price as unknown as string);
   return {
-    id: encodeGid('Order', li.id),
+    id: encodeGid('LineItem', li.id),
+    metafields: connection(li.metafields),
     name: li.title,
     sku: li.sku ?? null,
     quantity: li.quantity,
@@ -230,6 +234,7 @@ export function projectOrder(order: OrderRecord): Record<string, unknown> {
     email: order.email ?? null,
     note: order.note ?? null,
     tags: order.tags,
+    metafields: connection(order.metafields),
     createdAt: order.createdAt.toISOString(),
     currencyCode: currency,
     presentmentCurrencyCode: currency,

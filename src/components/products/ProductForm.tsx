@@ -1,3 +1,5 @@
+import MetafieldInputs from '../MetafieldInputs';
+import type { Definition } from '@/lib/metafields/types';
 import * as React from 'react';
 import VariantEditor from './VariantEditor';
 import PriceMatrix from './PriceMatrix';
@@ -28,6 +30,9 @@ function slugify(input: string): string {
 
 export interface ProductFormProps {
   initialProduct?: any;
+  productFields: Definition[];
+  variantFields: Definition[];
+  canEditFields: boolean;
   currencies: string[];
   defaultCurrency: string;
   rates: Record<string, CurrencyRate>;
@@ -37,6 +42,7 @@ export interface ProductFormProps {
 
 const ProductForm: React.FC<ProductFormProps> = ({
   initialProduct,
+  productFields, variantFields, canEditFields,
   currencies,
   defaultCurrency,
   rates,
@@ -47,6 +53,8 @@ const ProductForm: React.FC<ProductFormProps> = ({
     initialProduct ? fromServer(initialProduct) : emptyDraft(),
   );
   const baseline = React.useRef<ProductDraft | null>(initialProduct ? fromServer(initialProduct) : null);
+  const [variantIndex, setVariantIndex] = React.useState(0);
+  const selectedVariant = draft.variants[variantIndex] ?? draft.variants[0];
   const [tab, setTab] = React.useState<TabKey>('general');
   const [saving, setSaving] = React.useState(false);
   const [message, setMessage] = React.useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
@@ -255,6 +263,29 @@ const ProductForm: React.FC<ProductFormProps> = ({
           />
         )}
       </div>
+
+      {tab === 'general' && productFields.length > 0 && (
+        <section className="bg-ds-card border border-ds-line rounded-[10px] p-6 space-y-4">
+          <h2 className="text-[14px] font-semibold text-ds-ink">Metafields</h2>
+          <MetafieldInputs definitions={productFields} fields={draft.metafields ?? []} disabled={saving || !canEditFields}
+            onChange={metafields => setDraft({ ...draft, metafields })} />
+        </section>
+      )}
+
+      {tab === 'variants' && variantFields.length > 0 && selectedVariant && (
+        <section className="bg-ds-card border border-ds-line rounded-[10px] p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[14px] font-semibold text-ds-ink">Variant metafields</h2>
+            <select aria-label="Variant" className="h-9 max-w-full rounded-[7px] border border-ds-line bg-ds-card px-3 text-[13px]"
+              value={draft.variants.indexOf(selectedVariant)} onChange={e => setVariantIndex(Number(e.target.value))}>
+              {draft.variants.map((v, i) => <option key={v.clientId} value={i}>{v.sku || v.title || 'Variant ' + (i + 1)}</option>)}
+            </select>
+          </div>
+          <MetafieldInputs definitions={variantFields} fields={selectedVariant.metafields ?? []} disabled={saving || !canEditFields}
+            onChange={metafields => setDraft({ ...draft, variants: draft.variants.map(v =>
+              v === selectedVariant ? { ...v, metafields } : v) })} />
+        </section>
+      )}
 
       <div className="flex items-center justify-end gap-2">
         {mode === 'edit' && (

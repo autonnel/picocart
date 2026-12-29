@@ -105,6 +105,7 @@ export function deriveAccessibleNavIds(
       features: [
         FEATURES.SETTINGS,
         FEATURES.SETTINGS_CURRENCIES,
+        FEATURES.SETTINGS_CUSTOM_DATA,
         FEATURES.SETTINGS_STORAGE,
         FEATURES.SETTINGS_API_KEYS,
         FEATURES.SETTINGS_USERS,

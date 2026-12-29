@@ -1,3 +1,5 @@
+import { fieldsSchema, changesSchema } from '@/lib/metafields/validation';
+import { FieldError, prepareFields, editFields } from '@/lib/metafields/store';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { withAuth, jsonResponse, jsonError } from '@/lib/api-helpers';
@@ -30,6 +32,7 @@ const VariantOptionSchema = z.object({
 });
 
 const VariantSchema = z.object({
+  metafields: fieldsSchema.optional(),
   id: z.string().optional(),
   sku: z.string().nullable().optional(),
   title: z.string().min(1),
@@ -63,7 +66,9 @@ const UpdateProductSchema = z.object({
   vendor: z.string().nullable().optional(),
   productType: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
+  metafields: fieldsSchema.optional(),
   variants: z.array(VariantSchema).optional(),
+  metafieldChanges: z.array(z.object({ variantId: z.string().min(1).optional(), changes: changesSchema })).optional(),
   variantChanges: z
     .object({
       upsert: z.array(VariantSchema),
@@ -110,8 +115,6 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
     const existingVariantIds = new Set(existing.variants.map((row) => row.id));
     let variantPlan: { upsert: z.infer<typeof VariantSchema>[]; remove: string[] } | null = null;
     if (data.variantChanges !== undefined) {
-      const foreign = data.variantChanges.upsert.find((v) => v.id && !existingVariantIds.has(v.id));
-      if (foreign) return jsonError(`Variant ${foreign.id} does not belong to this product`, 400);
       variantPlan = {
         upsert: forceDefaultCurrencyManual(data.variantChanges.upsert, defaultCurrency),
         remove: data.variantChanges.remove.filter((variantId) => existingVariantIds.has(variantId)),
@@ -128,6 +131,12 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
       };
     }
 
+    if (variantPlan?.upsert.some(v => v.id && !existingVariantIds.has(v.id))) {
+      return jsonError('Variant does not belong to this product', 400);
+    }
+    if (data.metafieldChanges?.some(item => item.variantId && !existingVariantIds.has(item.variantId))) {
+      return jsonError('Variant does not belong to this product', 400);
+    }
     const existingSku = new Map(existing.variants.map((row) => [row.id, row.sku]));
     if (variantPlan) {
       const upsertIds = new Set(variantPlan.upsert.map((v) => v.id).filter(Boolean));
@@ -152,6 +161,7 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
       if (data.vendor !== undefined) productData.vendor = data.vendor;
       if (data.productType !== undefined) productData.productType = data.productType;
       if (data.tags !== undefined) productData.tags = data.tags;
+      if (data.metafields !== undefined) productData.metafields = await prepareFields(tx, 'Product', data.metafields);
       if (Object.keys(productData).length > 0) {
         await tx.product.update({ where: { id }, data: productData });
       }
@@ -211,6 +221,7 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
           const v = variantPlan.upsert[i];
           const fields = {
             sku: normalizeSku(v.sku),
+            metafields: v.metafields === undefined ? undefined : await prepareFields(tx, 'ProductVariant', v.metafields),
             title: v.title,
             position: v.position ?? i,
             inventoryQuantity: v.inventoryQuantity ?? 0,
@@ -261,12 +272,16 @@ export const PUT: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, 
         }
         if (touchedVariantIds.length > 0) await syncAutoPrices(tx, { variantIds: touchedVariantIds });
       }
+      for (const { variantId, changes } of data.metafieldChanges ?? []) {
+        await editFields(tx, variantId ? 'ProductVariant' : 'Product', variantId ?? id, changes.set, changes.remove);
+      }
     }, { timeout: UPDATE_TRANSACTION_TIMEOUT_MS });
 
     const repo = getProductRepository();
     const fresh = await repo.getById(id);
     return jsonResponse({ product: fresh });
   } catch (error) {
+    if (error instanceof FieldError) return jsonError(error.message, error.status);
     if (isSkuConflict(error)) return jsonError('SKU is already used by another variant', 409);
     logger.error('Update product failed', { error, productId: id });
     return jsonError('Failed to update product', 500);

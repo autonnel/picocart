@@ -1,3 +1,4 @@
+import { prepareFields } from '@/lib/metafields/store';
 import { Prisma } from '@prisma/client';
 import type {
   Order,
@@ -13,6 +14,7 @@ import { currentTenantId, withTenantData, withTenantWhere } from './tenant-helpe
 const logger = createLogger('OrderRepo');
 
 export interface OrderLineItemInput {
+  metafields?: unknown;
   variantId?: string | null;
   productId?: string | null;
   title: string;
@@ -31,6 +33,7 @@ export interface OrderCustomerInput {
 }
 
 export interface CreateOrderInput {
+  metafields?: unknown;
   email?: string | null;
   financialStatus?: OrderFinancialStatus;
   fulfillmentStatus?: OrderFulfillmentStatus;
@@ -167,6 +170,7 @@ export class PrismaOrderRepository implements IOrderRepository {
           billingAddress: input.billingAddress ?? Prisma.JsonNull,
           note: input.note ?? null,
           tags: input.tags ?? [],
+          metafields: input.metafields === undefined ? undefined : await prepareFields(tx, 'Order', input.metafields),
           externalSource: input.externalSource ?? null,
           externalRef: input.externalRef ?? null,
           trackingNumber: input.trackingNumber ?? null,
@@ -178,6 +182,7 @@ export class PrismaOrderRepository implements IOrderRepository {
         await tx.orderLineItem.create({
           data: {
             orderId: order.id,
+            metafields: li.metafields === undefined ? undefined : await prepareFields(tx, 'LineItem', li.metafields),
             variantId: li.variantId ?? null,
             productId: li.productId ?? null,
             title: li.title,

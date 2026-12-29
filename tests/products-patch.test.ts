@@ -51,3 +51,17 @@ describe('toServerPatch', () => {
     expect(toServerPatch(draft, fromServer(server()))).toEqual({ title: 'New' });
   });
 });
+
+it('patches only changed values without rewriting the variant or its inventory', () => {
+  const text = { key: 'material', type: 'single_line_text_field' as const, value: 'Silk' };
+  const initial = { ...server(), metafields: [text] };
+  const draft = fromServer(initial);
+  draft.metafields = [];
+  draft.variants[0].metafields = [text];
+  expect(toServerPatch(draft, fromServer(initial))).toEqual({
+    metafieldChanges: [
+      { changes: { set: [], remove: [{ key: 'material' }] } },
+      { variantId: 'v1', changes: { set: [text], remove: [] } },
+    ],
+  });
+});

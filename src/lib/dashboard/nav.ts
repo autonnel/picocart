@@ -24,6 +24,7 @@ export const SETTINGS_NAV: NavGroup = {
   // no href: settings is a folder, only its children are real pages
   children: [
     { id: 'settings.currencies', label: 'Currencies', href: '/settings/currencies' },
+    { id: 'settings.custom-data', label: 'Custom data', href: '/settings/custom-data' },
     { id: 'settings.storage', label: 'Storage', href: '/settings/storage' },
     { id: 'settings.api-keys', label: 'API Keys', href: '/settings/api-keys' },
     { id: 'settings.users', label: 'Users', href: '/settings/users' },

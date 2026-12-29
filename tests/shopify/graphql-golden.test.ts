@@ -128,6 +128,7 @@ function makeProduct(): ProductWithRelations {
     vendor: null,
     productType: null,
     tags: [],
+    metafields: [],
     createdAt: NOW,
     updatedAt: NOW,
     images: [
@@ -198,6 +199,7 @@ function fakeOrderRepo(opts: { onCreate?: (input: CreateOrderInput) => void } = 
     billingAddress: null,
     note: null,
     tags: [],
+    metafields: [],
     externalSource: null,
     externalRef: null,
     trackingNumber: 'TRACK123',
@@ -205,7 +207,8 @@ function fakeOrderRepo(opts: { onCreate?: (input: CreateOrderInput) => void } = 
     createdAt: NOW,
     updatedAt: NOW,
     lineItems: [
-      { id: 'li1', orderId: 'ord1', variantId: 'var11', productId: 'prod1', title: 'Tee', variantTitle: 'Default', sku: 'SKU1', quantity: 1, price: '19.99' as never, totalDiscount: '0.00' as never },
+      {
+        metafields: [], id: 'li1', orderId: 'ord1', variantId: 'var11', productId: 'prod1', title: 'Tee', variantTitle: 'Default', sku: 'SKU1', quantity: 1, price: '19.99' as never, totalDiscount: '0.00' as never },
     ],
     refunds: [],
   } as OrderWithRelations;

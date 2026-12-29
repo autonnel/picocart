@@ -5,6 +5,7 @@ import { userHasFeature, FEATURES } from '@/lib/permissions';
 import { getProductRepository } from '@/lib/repositories/product.repository';
 import { getCurrencyConfig } from '@/lib/dashboard/currencies';
 import { isStorageConfigured } from '@/lib/dashboard/storage-config';
+import { definitions } from '@/lib/metafields/store';
 import ProductForm from '@/components/products/ProductForm';
 import { omitTenantId } from '@/lib/api-helpers';
 
@@ -29,6 +30,7 @@ if (!product) {
   return Astro.redirect('/products');
 }
 
+const [productFields, variantFields] = await Promise.all([definitions('Product'), definitions('ProductVariant')]);
 const currencyConfig = await getCurrencyConfig();
 const storageConfigured = await isStorageConfigured();
 
@@ -46,6 +48,9 @@ const breadcrumbs = [
     client:load
     mode="edit"
     initialProduct={initialPlain}
+    productFields={productFields}
+    variantFields={variantFields}
+    canEditFields={await userHasFeature(auth.user.id, FEATURES.PRODUCTS_WRITE)}
     currencies={currencyConfig.list}
     defaultCurrency={currencyConfig.default}
     rates={currencyConfig.rates}

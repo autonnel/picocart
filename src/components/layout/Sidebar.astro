@@ -27,12 +27,13 @@ const featureChecks = userId
       userHasFeature(userId, FEATURES.CUSTOMERS),
       userHasFeature(userId, FEATURES.SETTINGS),
       userHasFeature(userId, FEATURES.SETTINGS_CURRENCIES),
+      userHasFeature(userId, FEATURES.SETTINGS_CUSTOM_DATA),
       userHasFeature(userId, FEATURES.SETTINGS_STORAGE),
       userHasFeature(userId, FEATURES.SETTINGS_API_KEYS),
       userHasFeature(userId, FEATURES.SETTINGS_USERS),
       canAccessPermissionsPageAsync(userId, userProviderId),
     ])
-  : Array<boolean>(10).fill(true);
+  : Array<boolean>(11).fill(true);
 
 const [
   canOverview,
@@ -41,6 +42,7 @@ const [
   canCustomers,
   canSettings,
   canCurrencies,
+  canCustomData,
   canStorage,
   canApiKeys,
   canUsers,
@@ -65,6 +67,7 @@ const VISIBILITY: Record<string, boolean> = {
   orders: canOrders,
   customers: canCustomers,
   'settings.currencies': canSettings || canCurrencies,
+  'settings.custom-data': canCustomData,
   'settings.storage': canSettings || canStorage,
   'settings.api-keys': canSettings || canApiKeys,
   'settings.users': canSettings || canUsers,
