@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Product images open in a full-screen preview with zoom, drag and a Save button
 - Product catalog: variants, options, images, per-currency prices, optional
   inventory tracking
 - Orders: line items, financial / fulfillment status, addresses, refunds,

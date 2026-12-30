@@ -1,5 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
+import { ZoomableImage, imageDownloadHref } from '@/components/products/ImageLightbox';
 import { checkAuth } from '@/lib/auth/middleware';
 import { userHasFeature, FEATURES } from '@/lib/permissions';
 import { getProductRepository } from '@/lib/repositories/product.repository';
@@ -148,12 +149,18 @@ const tabs: Array<{ key: string; label: string; statusValue?: ProductStatus }> =
               (s, v) => s + (v.inventoryQuantity ?? 0),
               0,
             );
-            const firstImage = p.images[0]?.src;
+            const firstImage = p.images[0];
             return (
               <tr class="hover:bg-ds-surface2 transition-colors">
                 <td class="px-4 py-3 border-b border-[#F3F4F6]">
                   {firstImage ? (
-                    <img src={firstImage} alt="" class="w-10 h-10 rounded-md object-cover border border-ds-line" />
+                    <ZoomableImage
+                      client:load
+                      src={firstImage.src}
+                      alt={firstImage.alt}
+                      downloadHref={imageDownloadHref(p.id, firstImage.id)}
+                      className="w-10 h-10"
+                    />
                   ) : (
                     <div class="w-10 h-10 rounded-md bg-ds-surface2 border border-ds-line"></div>
                   )}

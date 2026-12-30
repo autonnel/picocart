@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { ZoomableImage, imageDownloadHref } from './ImageLightbox';
 import type { ImageDraft } from './types';
 import { newClientId } from './types';
 
@@ -157,10 +158,11 @@ const MediaPanel: React.FC<MediaPanelProps> = ({ images, storageConfigured, prod
               key={img.clientId}
               className="flex items-center gap-3 bg-ds-card border border-ds-line rounded-[8px] p-2"
             >
-              <img
+              <ZoomableImage
                 src={img.src}
-                alt={img.alt ?? ''}
-                className="w-12 h-12 rounded-md object-cover border border-ds-line"
+                alt={img.alt}
+                downloadHref={imageDownloadHref(productId, img.id)}
+                className="w-12 h-12"
               />
               <div className="flex-1 min-w-0">
                 <div className="text-[12.5px] text-ds-ink truncate">{img.src}</div>

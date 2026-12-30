@@ -1,10 +1,12 @@
 import * as React from 'react';
 import type { Definition } from '@/lib/metafields/types';
 import MetafieldInputs from '../MetafieldInputs';
+import ImageLightbox, { imageDownloadHref } from './ImageLightbox';
 import type { ImageDraft, VariantDraft } from './types';
 import { newClientId } from './types';
 
 export interface VariantEditorProps {
+  productId?: string;
   variants: VariantDraft[];
   images: ImageDraft[];
   metafieldDefinitions: Definition[];
@@ -13,11 +15,13 @@ export interface VariantEditorProps {
 }
 
 const VariantImagePicker: React.FC<{
+  productId?: string;
   images: ImageDraft[];
   value: string | null | undefined;
   onChange: (clientId: string | null) => void;
-}> = ({ images, value, onChange }) => {
+}> = ({ productId, images, value, onChange }) => {
   const [anchor, setAnchor] = React.useState<{ top: number; left: number } | null>(null);
+  const [previewOpen, setPreviewOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
   const selected = images.find((img) => img.clientId === value);
 
@@ -78,21 +82,40 @@ const VariantImagePicker: React.FC<{
             ))}
           </div>
           {selected && (
-            <button
-              type="button"
-              onClick={() => choose(null)}
-              className="mt-2 w-full h-7 text-[12px] rounded-md border border-ds-line text-ds-slate hover:bg-ds-surface2"
-            >
-              Remove image
-            </button>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setAnchor(null);
+                  setPreviewOpen(true);
+                }}
+                className="h-7 text-[12px] rounded-md border border-ds-line text-ds-slate hover:bg-ds-surface2"
+              >
+                View image
+              </button>
+              <button
+                type="button"
+                onClick={() => choose(null)}
+                className="h-7 text-[12px] rounded-md border border-ds-line text-ds-slate hover:bg-ds-surface2"
+              >
+                Remove image
+              </button>
+            </div>
           )}
         </div>
+      )}
+      {selected && (
+        <ImageLightbox
+          image={{ src: selected.src, alt: selected.alt, downloadHref: imageDownloadHref(productId, selected.id) }}
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+        />
       )}
     </div>
   );
 };
 
-const VariantEditor: React.FC<VariantEditorProps> = ({ variants, images, metafieldDefinitions, metafieldsDisabled, onChange }) => {
+const VariantEditor: React.FC<VariantEditorProps> = ({ productId, variants, images, metafieldDefinitions, metafieldsDisabled, onChange }) => {
   const [openRows, setOpenRows] = React.useState<ReadonlySet<string>>(new Set());
 
   const toggleRow = (key: string) => {
@@ -151,6 +174,7 @@ const VariantEditor: React.FC<VariantEditorProps> = ({ variants, images, metafie
                   <td className="px-3 py-2 w-[60px]">
                     <VariantImagePicker
                       images={images}
+                      productId={productId}
                       value={v.imageClientId}
                       onChange={(imageClientId) => update(v.clientId, { imageClientId })}
                     />

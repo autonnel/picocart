@@ -227,6 +227,7 @@ const ProductForm: React.FC<ProductFormProps> = ({
 
         {tab === 'variants' && (
           <VariantEditor
+            productId={draft.id}
             variants={draft.variants}
             images={draft.images}
             metafieldDefinitions={variantFields}

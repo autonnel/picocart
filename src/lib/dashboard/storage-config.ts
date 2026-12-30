@@ -1,5 +1,6 @@
 import { getConfig, setConfig } from '@/lib/config/get-config';
 import { ConfigKeys } from '@/lib/config/keys';
+import { bucketBaseUrl } from '@/lib/adapters/storage/s3';
 
 export interface StorageConfig {
   bucket: string;
@@ -31,6 +32,11 @@ export async function getStorageConfig(): Promise<StorageConfig | null> {
   if (!raw || typeof raw !== 'object') return null;
   if (!raw.bucket || !raw.region || !raw.accessKeyId) return null;
   return raw;
+}
+
+export function storagePublicBase({ publicBaseUrl, endpoint, bucket }: StorageConfig): string {
+  if (publicBaseUrl) return publicBaseUrl.replace(/\/$/, '');
+  return endpoint ? bucketBaseUrl(endpoint, bucket) : `https://${bucket}.s3.amazonaws.com`;
 }
 
 export async function getStorageConfigPublic(): Promise<StorageConfigPublic | null> {

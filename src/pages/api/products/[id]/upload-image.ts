@@ -3,8 +3,8 @@ import { withAuth, jsonResponse, jsonError } from '@/lib/api-helpers';
 import { FEATURES } from '@/lib/permissions';
 import { prisma } from '@/lib/db';
 import { withTenantWhere } from '@/lib/repositories/tenant-helpers';
-import { getStorageConfig } from '@/lib/dashboard/storage-config';
-import { EdgeS3Client, bucketBaseUrl } from '@/lib/adapters/storage/s3';
+import { getStorageConfig, storagePublicBase } from '@/lib/dashboard/storage-config';
+import { EdgeS3Client } from '@/lib/adapters/storage/s3';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger('Api:ProductUploadImage');
@@ -35,22 +35,6 @@ function randomKeyPart(): string {
     return cryptoObj.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-}
-
-function buildPublicUrl(opts: {
-  publicBaseUrl?: string | null;
-  endpoint?: string | null;
-  bucket: string;
-  key: string;
-}): string {
-  const { publicBaseUrl, endpoint, bucket, key } = opts;
-  if (publicBaseUrl) {
-    return `${publicBaseUrl.replace(/\/$/, '')}/${key}`;
-  }
-  if (endpoint) {
-    return `${bucketBaseUrl(endpoint, bucket)}/${key}`;
-  }
-  return `https://${bucket}.s3.amazonaws.com/${key}`;
 }
 
 export const POST: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params, request }) => {
@@ -107,12 +91,7 @@ export const POST: APIRoute = withAuth(FEATURES.PRODUCTS_WRITE, async ({ params,
     const buffer = await file.arrayBuffer();
     await client.putObject(key, buffer, contentType, 'public, max-age=31536000');
 
-    const src = buildPublicUrl({
-      publicBaseUrl: storage.publicBaseUrl,
-      endpoint: storage.endpoint,
-      bucket: storage.bucket,
-      key,
-    });
+    const src = `${storagePublicBase(storage)}/${key}`;
 
     const count = await prisma.productImage.count({ where: { productId } });
     const altRaw = form.get('alt');
